@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ahmad Screen</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101114;color:#f5f5f5;font-family:Arial,Helvetica,sans-serif}
+header{padding:20px 16px;text-align:center;background:#191b20;border-bottom:1px solid #333}
+header h1{font-size:23px;margin:0 0 6px;font-weight:800;letter-spacing:1px}
+header p{margin:0;color:#888;font-size:12px}
+main{max-width:850px;margin:18px auto;padding:0 14px}
+.panel{background:#1c1e24;border:1px solid #333;border-radius:12px;padding:16px;margin-bottom:16px}
+h2{font-size:17px;margin:3px 0 16px}
+label{display:block;color:#bbb;font-size:13px;margin:12px 0 7px}
+textarea,select{width:100%;background:#111318;color:#fff;border:1px solid #393c46;border-radius:7px;padding:12px;font:14px Arial,sans-serif}
+textarea{min-height:180px;resize:vertical;line-height:1.4}
+input[type=range]{width:100%;accent-color:#d5c2ed}
+.range-line{display:flex;justify-content:space-between;align-items:center;color:#bbb;font-size:13px}
+.controls{display:flex;flex-wrap:wrap;gap:14px 22px;margin:15px 0 5px}
+.check{display:flex;align-items:center;gap:8px;color:#eee;font-size:13px;margin:0}
+.check input{width:18px;height:18px;margin:0;accent-color:#bda0dc}
+button{width:100%;padding:14px;border:0;border-radius:7px;background:#f2f2f2;color:#111;font-weight:800;font-size:14px;margin-top:12px}
+button.secondary{background:#30333c;color:#fff}
+.preview-wrap{padding:10px;border-radius:8px;background-color:#252932;background-image:linear-gradient(45deg,#30343b 25%,transparent 25%),linear-gradient(-45deg,#30343b 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#30343b 75%),linear-gradient(-45deg,transparent 75%,#30343b 75%);background-size:20px 20px;background-position:0 0,0 10px,10px -10px,-10px 0}
+canvas{display:block;width:100%;height:auto;max-height:520px;object-fit:contain;object-position:left top}
+.hint{color:#999;font-size:12px;line-height:1.5;margin:10px 0 0}
+footer{text-align:center;color:#777;font-size:12px;padding:0 0 24px}
+</style>
+</head>
+<body>
+<header>
+  <h1>AHMAD SCREEN</h1>
+  <p>SA-MP CHATLOG GENERATOR</p>
+</header>
+<main>
+  <section class="panel">
+    <h2>Chatlog Input</h2>
+    <label for="chatInput">Masukkan Chatlog</label>
+    <textarea id="chatInput" spellcheck="false" placeholder="* Character_Name looks around.&#10;Character_Name says: Hello there."></textarea>
+
+    <label for="fontSize">Ukuran teks <span id="sizeValue">13 px</span></label>
+    <input id="fontSize" type="range" min="9" max="24" value="13">
+
+    <label for="fontFamily">Font</label>
+    <select id="fontFamily">
+      <option value="Tahoma, Arial, sans-serif">Tahoma</option>
+      <option value="Arial, Helvetica, sans-serif">Arial</option>
+      <option value="Verdana, sans-serif">Verdana</option>
+    </select>
+
+    <div class="controls">
+      <label class="check"><input id="tight" type="checkbox" checked> Jarak rapat</label>
+      <label class="check"><input id="blackBars" type="checkbox" checked> Black Background</label>
+    </div>
+    <p class="hint">Jarak rapat dan Black Background aktif secara default. Area di luar teks akan tetap transparan saat PNG diunduh.</p>
+    <button id="generate">GENERATE CHATLOG</button>
+  </section>
+
+  <section class="panel">
+    <h2>Chatlog Preview</h2>
+    <div class="preview-wrap"><canvas id="preview"></canvas></div>
+    <button id="download">DOWNLOAD PNG</button>
+    <button class="secondary" id="copy">COPY TEXT</button>
+  </section>
+</main>
+<footer>AHMAD SCREEN · SA-MP CHATLOG GENERATOR</footer>
+
+<script>
+const input=document.getElementById('chatInput');
+const canvas=document.getElementById('preview');
+const ctx=canvas.getContext('2d');
+const fontSize=document.getElementById('fontSize');
+const sizeValue=document.getElementById('sizeValue');
+const fontFamily=document.getElementById('fontFamily');
+const blackBars=document.getElementById('blackBars');
+const tight=document.getElementById('tight');
+
+function colorFor(line){
+  // Approximate SA-MP roleplay styling: action lines purple, spoken/chat lines white.
+  return line.trimStart().startsWith('*') ? '#C8A2E0' : '#FFFFFF';
+}
+function makeWrappedLines(text,maxWidth){
+  const result=[];
+  for(const raw of text.replace(/\r/g,'').split('\n')){
+    if(raw===''){result.push({text:'',color:'#FFFFFF'});continue;}
+    const color=colorFor(raw);
+    const words=raw.split(/\s+/);
+    let current='';
+    for(const word of words){
+      const candidate=current?current+' '+word:word;
+      if(ctx.measureText(candidate).width>maxWidth && current){
+        result.push({text:current,color});
+        current=word;
+      }else current=candidate;
+    }
+    result.push({text:current,color});
+  }
+  return result;
+}
+function render(){
+  const size=Number(fontSize.value);
+  sizeValue.textContent=size+' px';
+  const family=fontFamily.value;
+  const left=2;
+  const maxTextWidth=1150;
+  ctx.font=`bold ${size}px ${family}`;
+  const lines=makeWrappedLines(input.value,maxTextWidth);
+  const lineHeight=tight.checked?size+2:size+7;
+  const top=2;
+  const sidePad=blackBars.checked?4:1;
+  let width=1;
+  for(const line of lines){
+    width=Math.max(width,Math.ceil(ctx.measureText(line.text).width)+sidePad*2+left);
+  }
+  width=Math.max(1,Math.min(1200,width));
+  canvas.width=width;
+  canvas.height=Math.max(1,top*2+lines.length*lineHeight);
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.font=`bold ${size}px ${family}`;
+  ctx.textBaseline='top';
+  ctx.textAlign='left';
+  lines.forEach((line,index)=>{
+    const y=top+index*lineHeight;
+    const textWidth=ctx.measureText(line.text).width;
+    if(blackBars.checked && line.text.length){
+      ctx.fillStyle='rgba(0,0,0,0.96)';
+      ctx.fillRect(0,y-1,Math.ceil(textWidth)+sidePad*2,lineHeight);
+    }
+    ctx.lineJoin='round';
+    ctx.lineWidth=Math.max(1.5,size*0.13);
+    ctx.strokeStyle='#000000';
+    ctx.strokeText(line.text,sidePad,y);
+    ctx.fillStyle=line.color;
+    ctx.fillText(line.text,sidePad,y);
+  });
+}
+document.getElementById('generate').addEventListener('click',render);
+document.getElementById('download').addEventListener('click',()=>{
+  render();
+  const a=document.createElement('a');
+  a.download='ahmad-screen-chatlog.png';
+  a.href=canvas.toDataURL('image/png');
+  a.click();
+});
+document.getElementById('copy').addEventListener('click',async()=>{
+  try{
+    await navigator.clipboard.writeText(input.value);
+    alert('Chatlog berhasil disalin.');
+  }catch(e){
+    input.select();
+    document.execCommand('copy');
+    alert('Chatlog berhasil disalin.');
+  }
+});
+[input,fontSize,fontFamily,blackBars,tight].forEach(el=>el.addEventListener('input',render));
+render();
+</script>
+</body>
+</html>
